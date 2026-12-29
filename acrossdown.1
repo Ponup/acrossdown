@@ -1,0 +1,35 @@
+.TH ACROSSDOWN 1 "" "acrossdown" "Games"
+.SH NAME
+acrossdown \- play crosswords in the terminal
+.SH SYNOPSIS
+.B acrossdown
+.RI [ options ]
+.IR file.puz " | " theme ...
+.br
+.B acrossdown \-\-resume
+.SH DESCRIPTION
+Plays an Across Lite puzzle, or asks a local Ollama model for words and clues
+about a theme and builds a crossword from them.
+.SH OPTIONS
+.TP
+.BR \-m ", " \-\-model " \fINAME\fR"
+Ollama model to use.
+.TP
+.BR \-s ", " \-\-size " \fIN\fR"
+Largest grid side for generated puzzles, 7 to 25 (default 15).
+.TP
+.BR \-o ", " \-\-output " \fIFILE\fR"
+Write the generated puzzle to a .puz file instead of playing it.
+.TP
+.BR \-r ", " \-\-resume
+Continue the most recently saved puzzle.
+.SH KEYS
+Press F1 or ? in the game.
+.SH ENVIRONMENT
+.B OLLAMA_HOST
+(server, default 127.0.0.1:11434),
+.B OLLAMA_MODEL
+(default model).
+.SH FILES
+.I ~/.local/share/acrossdown/
+holds saved progress as ordinary .puz files.
