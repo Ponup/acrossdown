@@ -203,8 +203,10 @@ static char *build_body(const char *theme, const char *model, int max_len, int r
     Buf prompt = {};
     buf_printf(&prompt,
         "You are an expert crossword constructor. The puzzle's theme is \"%s\".\n"
-        "List %zu different English words strongly associated with that theme.\n"
+        "List %zu different British English words strongly associated with that theme.\n"
         "Rules:\n"
+        "- Use British English spelling and vocabulary in answers and clues (colour, not color; "
+        "lorry, not truck).\n"
         "- Each answer is one single common word: letters only, no spaces, hyphens or acronyms.\n"
         "- Every answer has %d to %d letters%s.\n"
         "- Prefer nouns and base verbs; avoid words ending in -ing.\n"
@@ -237,7 +239,56 @@ static char *build_body(const char *theme, const char *model, int max_len, int r
     return body.data;
 }
 
-bool ollama_entries(const char *theme, const char *model, int max_len, EntryList *out, char **err)
+char *ollama_parse_description(const char *reply, size_t n)
+{
+    Json *j = json_parse(reply, n, nullptr);
+    const char *s = json_get_string(j, "description");
+    char *text = nullptr;
+    if (s) {
+        s += strspn(s, " \t\r\n");
+        size_t len = strlen(s);
+        while (len && strchr(" \t\r\n", s[len - 1]))
+            len--;
+        if (len)
+            text = text_clean(s, len, false);
+    }
+    json_free(j);
+    return text;
+}
+
+/* Only a nicety, so any failure falls back to a plain sentence. */
+static char *describe(const char *theme, const char *model)
+{
+    Buf prompt = {}, body = {};
+    buf_printf(&prompt,
+        "Write the description of a crossword puzzle whose theme is \"%s\".\n"
+        "Rules:\n"
+        "- One or two short sentences, at most 40 words, in British English.\n"
+        "- Tell solvers what the theme covers, in an inviting tone.\n"
+        "- Do not list or hint at particular answers, and do not mention the grid size, "
+        "the difficulty or the number of clues.\n", theme);
+    buf_puts(&body, "{\"model\":");
+    json_append_quoted(&body, model);
+    buf_puts(&body, ",\"prompt\":");
+    json_append_quoted(&body, prompt.data);
+    buf_puts(&body,
+        ",\"stream\":true,\"think\":false,"
+        "\"options\":{\"temperature\":0.7,\"num_predict\":300,\"num_ctx\":4096},"
+        "\"format\":{\"type\":\"object\",\"required\":[\"description\"],\"properties\":{"
+        "\"description\":{\"type\":\"string\"}}}}");
+    Stream st = {.streaming = true};
+    char *err = nullptr, *text = nullptr;
+    if (request("/api/generate", body.data, &st, &err) && st.reply.len)
+        text = ollama_parse_description(st.reply.data, st.reply.len);
+    free(err);
+    stream_free(&st);
+    buf_free(&prompt);
+    buf_free(&body);
+    return text ? text : xasprintf("A crossword about %s.", theme);
+}
+
+bool ollama_entries(const char *theme, const char *model, int max_len, EntryList *out,
+                    char **description, char **err)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     char *name = model ? xstrdup(model) : pick_model(err);
@@ -261,6 +312,10 @@ bool ollama_entries(const char *theme, const char *model, int max_len, EntryList
         free(*err);                     /* a later round failed: use what we have */
         *err = nullptr;
         ok = true;
+    }
+    if (ok) {
+        fputs("Writing a description...\n", stderr);
+        *description = describe(theme, name);
     }
     free(name);
     curl_global_cleanup();

@@ -25,9 +25,11 @@ Needs GCC 13+ or Clang 19+, autotools, pkg-config, ncurses and libcurl:
     acrossdown --model gemma2:9b --size 13 "the solar system"
     acrossdown --resume                       # last saved puzzle
     acrossdown -o space.puz "space travel"    # generate only
+    acrossdown --author "Ada Smith" -o space.puz "space travel"
 
 `OLLAMA_HOST` and `OLLAMA_MODEL` are honoured. Without a model, a suitable
-installed one is picked.
+installed one is picked. The model also writes a short description, stored in the
+`.puz` notes field.
 
 | Key | Action |
 | --- | --- |
@@ -41,7 +43,7 @@ installed one is picked.
 | F2 | mark wrong letters |
 | F3 / F4 | reveal letter / word |
 | F5 / F6 | save / load progress |
-| F7 | puzzle notes |
+| F7 | puzzle info: title, author and description |
 | Esc Esc | quit |
 
 Some terminals keep F1 for themselves; `?` always works.

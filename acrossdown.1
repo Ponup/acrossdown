@@ -9,8 +9,12 @@ acrossdown \- play crosswords in the terminal
 .B acrossdown \-\-resume
 .SH DESCRIPTION
 Plays an Across Lite puzzle, or asks a local Ollama model for words and clues
-about a theme and builds a crossword from them.
+about a theme and builds a crossword from them. The model also writes a short
+description, stored in the notes field of the puzzle.
 .SH OPTIONS
+.TP
+.BR \-a ", " \-\-author " \fINAME\fR"
+Author recorded in the generated puzzle (default Ollama).
 .TP
 .BR \-m ", " \-\-model " \fINAME\fR"
 Ollama model to use.
@@ -24,7 +28,7 @@ Write the generated puzzle to a .puz file instead of playing it.
 .BR \-r ", " \-\-resume
 Continue the most recently saved puzzle.
 .SH KEYS
-Press F1 or ? in the game.
+Press F1 or ? in the game for the full list. F7 shows the author and description.
 .SH ENVIRONMENT
 .B OLLAMA_HOST
 (server, default 127.0.0.1:11434),

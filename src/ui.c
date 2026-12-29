@@ -73,7 +73,7 @@ static attr_t cell_attr(CellBg bg, CellFg fg)
 /* ---- game state --------------------------------------------------------- */
 
 typedef enum { CONFIRM_NONE, CONFIRM_QUIT, CONFIRM_LOAD, CONFIRM_LOAD_LATEST } Confirm;
-typedef enum { POPUP_NONE, POPUP_HELP, POPUP_NOTES, POPUP_SOLVED } Popup;
+typedef enum { POPUP_NONE, POPUP_HELP, POPUP_INFO, POPUP_SOLVED } Popup;
 
 typedef struct {
     Puzzle *p;
@@ -635,7 +635,7 @@ static const char help_text[] =
     "F2               mark wrong letters\n"
     "F3 / F4          reveal letter / word\n"
     "F5 / F6          save / load progress\n"
-    "F7               puzzle notes\n"
+    "F7               author and description\n"
     "Esc Esc          quit\n"
     "\n"
     "Red letters are wrong, green were revealed.";
@@ -672,7 +672,7 @@ static void draw(const Game *g)
     attrset(COLOR_PAIR(g->message_pair) | A_BOLD);
     put_text(LINES - 2, 1, g->message, strlen(g->message), COLS - 2);
     static const char keys[] =
-        "F1 Help  Tab Across/Down  F2 Check  F3/F4 Reveal  F5 Save  F6 Load  Esc Quit";
+        "F1 Help  Tab Dir  F2 Check  F3/F4 Reveal  F5 Save  F6 Load  F7 Info  Esc Quit";
     static const char short_keys[] = "F1 Help  Tab Dir  Esc Quit";
     const char *hint = COLS >= (int)sizeof keys + 1 ? keys : short_keys;
     attrset(COLOR_PAIR(PAIR_KEYS));
@@ -681,8 +681,14 @@ static void draw(const Game *g)
 
     if (g->popup == POPUP_HELP) {
         draw_popup("Help", help_text, 46);
-    } else if (g->popup == POPUP_NOTES) {
-        draw_popup("Notes", p->notes, 64);
+    } else if (g->popup == POPUP_INFO) {
+        char *text = xasprintf("Title:  %s\nAuthor: %s%s%s\n\n%s",
+                               *p->title ? p->title : "Untitled",
+                               *p->author ? p->author : "Unknown",
+                               *p->copyright ? "\n" : "", p->copyright,
+                               *p->notes ? p->notes : "This puzzle has no description.");
+        draw_popup("Puzzle info", text, 64);
+        free(text);
     } else if (g->popup == POPUP_SOLVED) {
         int revealed = 0;
         for (int i = 0; i < p->width * p->height; i++)
@@ -771,12 +777,7 @@ static void handle_key(Game *g, int key)
     case KEY_F(4):  reveal(g, true); break;
     case KEY_F(5):  save_progress(g); break;
     case KEY_F(6):  load_progress(g, confirmed); break;
-    case KEY_F(7):
-        if (*g->p->notes)
-            g->popup = POPUP_NOTES;
-        else
-            say(g, PAIR_INFO, "This puzzle has no notes.");
-        break;
+    case KEY_F(7):  g->popup = POPUP_INFO; break;
     default:
         if (key >= 'a' && key <= 'z')
             key -= 'a' - 'A';

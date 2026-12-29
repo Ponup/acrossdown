@@ -24,6 +24,7 @@ static void usage(FILE *out)
           "Play a crossword from an Across Lite file, or have a local Ollama model\n"
           "write one about a theme, e.g.  acrossdown business and leadership\n"
           "\n"
+          "  -a, --author NAME   author of the generated puzzle (default: Ollama)\n"
           "  -m, --model NAME    Ollama model (default: $OLLAMA_MODEL, else a suitable\n"
           "                      installed one)\n"
           "  -s, --size N        largest grid side for generated puzzles, 7-25 (default 15)\n"
@@ -47,11 +48,13 @@ static int fail(const char *fmt, ...)
     return EXIT_FAILURE;
 }
 
-static Puzzle *generate(const char *theme, const char *model, int size, char **err)
+static Puzzle *generate(const char *theme, const char *model, const char *author, int size,
+                        char **err)
 {
     EntryList list = {};
     Puzzle *p = nullptr;
-    if (ollama_entries(theme, model, size, &list, err)) {
+    char *description = nullptr;
+    if (ollama_entries(theme, model, size, &list, &description, err)) {
         fprintf(stderr, "Got %zu words, laying out the grid...\n", list.count);
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
@@ -59,12 +62,16 @@ static Puzzle *generate(const char *theme, const char *model, int size, char **e
         if (p) {
             free(p->title);
             free(p->author);
+            free(p->notes);
             p->title = xstrdup(theme);
-            p->author = xstrdup("Ollama");
+            p->author = text_clean(author, strlen(author), false);
+            p->notes = description;
+            description = nullptr;
         } else {
             *err = xstrdup("the generated words do not interlock; please try again");
         }
     }
+    free(description);
     entries_free(&list);
     return p;
 }
@@ -82,6 +89,7 @@ int main(int argc, char **argv)
 {
     setlocale(LC_ALL, "");
     static const struct option options[] = {
+        {"author", required_argument, nullptr, 'a'},
         {"model", required_argument, nullptr, 'm'},
         {"size", required_argument, nullptr, 's'},
         {"output", required_argument, nullptr, 'o'},
@@ -90,13 +98,14 @@ int main(int argc, char **argv)
         {"version", no_argument, nullptr, 'V'},
         {},
     };
-    const char *model = getenv("OLLAMA_MODEL"), *output = nullptr;
+    const char *model = getenv("OLLAMA_MODEL"), *output = nullptr, *author = nullptr;
     int size = 15;
     bool resume = false;
     if (model && !*model)
         model = nullptr;
-    for (int opt; (opt = getopt_long(argc, argv, "m:s:o:rhV", options, nullptr)) != -1;) {
+    for (int opt; (opt = getopt_long(argc, argv, "a:m:s:o:rhV", options, nullptr)) != -1;) {
         switch (opt) {
+        case 'a': author = optarg; break;
         case 'm': model = optarg; break;
         case 'o': output = optarg; break;
         case 'r': resume = true; break;
@@ -128,6 +137,8 @@ int main(int argc, char **argv)
     }
     if (path && output)
         return fail("--output only applies to generated puzzles");
+    if (path && author)
+        return fail("--author only applies to generated puzzles");
     if (!output && (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)))
         return fail("playing needs an interactive terminal");
 
@@ -151,7 +162,7 @@ int main(int argc, char **argv)
         buf_free(&theme);
         if (!clean[strspn(clean, " ")])
             return fail("the theme is empty");
-        p = generate(clean, model, size, &err);
+        p = generate(clean, model, author ? author : "Ollama", size, &err);
         free(clean);
         if (!p)
             return fail("%s", err);

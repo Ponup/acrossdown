@@ -76,6 +76,14 @@ static void test_entries(void)
     ollama_parse_entries(cut, strlen(cut), 15, &e);
     CHECK(e.count == 2);
     entries_free(&e);
+
+    static const char good[] = "{\"description\":\" All about\\nmoney. \"}";
+    char *text = ollama_parse_description(good, strlen(good));
+    CHECK(text && strcmp(text, "All about money.") == 0);
+    free(text);
+    static const char blank[] = "{\"description\":\"  \"}";
+    CHECK(!ollama_parse_description(blank, strlen(blank)));
+    CHECK(!ollama_parse_description(good, strlen(good) - 4));
 }
 
 static const char *const words[] = {
@@ -131,6 +139,8 @@ static void test_roundtrip(void)
         return;
     free(p->title);
     p->title = xstrdup("Caf\u00e9 \u201cquotes\u201d");
+    free(p->notes);
+    p->notes = xstrdup("A short description.");
     int cell = clue_cell(p, &p->clues[0], 0);
     p->state[cell] = 'Q';
     CHECK(puzzle_check(p) == 1);
@@ -151,6 +161,7 @@ static void test_roundtrip(void)
         size_t cells = (size_t)(p->width * p->height);
         CHECK(q->checksum_ok);
         CHECK(strcmp(q->title, p->title) == 0);
+        CHECK(strcmp(q->notes, p->notes) == 0);
         CHECK(q->elapsed == 3725);
         CHECK(memcmp(q->state, p->state, cells) == 0);
         CHECK(memcmp(q->marks, p->marks, cells) == 0);
